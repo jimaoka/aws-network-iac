@@ -8,6 +8,10 @@
 
 ```
 .
+├── .github/
+│   └── workflows/
+│       ├── terraform-plan.yml   # PR時: fmt check → validate → plan → PRコメント投稿
+│       └── terraform-apply.yml  # mainマージ時: apply -auto-approve
 ├── main.tf              # エントリーポイント。VPCモジュールを呼び出す
 ├── variables.tf         # ルートモジュールの変数定義（region, environment, vpc_name, vpc_cidr）
 ├── versions.tf          # Terraform/プロバイダーバージョン、プロバイダー設定
@@ -44,6 +48,25 @@ SSMパラメータのパス構造: `/{vpc_name}/{environment}/vpc/`
 `cidrsubnet(vpc_cidr, 8, index)` を使用:
 - Public: index 0, 1 → /24サブネット
 - Private: index 2, 3 → /24サブネット
+
+## CI/CD パイプライン
+
+GitHub Actionsで `terraform plan` → `apply` を自動実行する。
+
+### ワークフロー
+
+- **`terraform-plan.yml`**: PR作成時に `fmt -check` → `validate` → `plan` を実行。plan結果をPRコメントに投稿（既存コメントがあれば更新）。
+- **`terraform-apply.yml`**: mainマージ時に `apply -auto-approve` を実行。`concurrency` で同時実行を防止。
+
+### AWS認証
+
+OIDC認証を使用。GitHub Secretsの `AWS_ROLE_ARN` にIAMロールARNを設定する必要がある。
+
+### ワークフロー変更時の注意点
+
+- Terraformバージョン指定（`~> 1.5`）は `versions.tf` の `required_version` と整合させること
+- AWSリージョン（`ap-northeast-1`）はワークフロー内にハードコードされている
+- `.terraform.lock.hcl` はgit管理対象。CIで一貫したプロバイダーバージョンを保証するため
 
 ## 変更時の注意点
 

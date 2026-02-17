@@ -31,31 +31,52 @@
 └─────────────────────────────────────────────────────────────────┘
 ```
 
+## CI/CD
+
+GitHub Actionsによる自動化パイプラインを導入しています。
+
+| ワークフロー | トリガー | 処理内容 |
+|-------------|---------|---------|
+| `terraform-plan.yml` | PRを作成（mainブランチ向け） | `fmt -check` → `validate` → `plan` を実行し、結果をPRコメントに投稿 |
+| `terraform-apply.yml` | mainブランチへのマージ | `terraform apply -auto-approve` を実行 |
+
+### フロー
+
+```
+PR作成 → fmt check → validate → plan → PRコメントに結果投稿
+                                          ↓ レビュー & マージ
+                                    apply -auto-approve
+```
+
+### 前提条件（AWS側の手動セットアップ）
+
+CI/CDを利用するには、以下のAWSリソースを事前に作成する必要があります。
+
+1. **IAM OIDC Identity Provider**: `token.actions.githubusercontent.com` を登録
+2. **IAM Role**: GitHub Actionsが引き受けるロール（Terraform実行に必要な権限を付与）
+3. **GitHub Secrets**: リポジトリに `AWS_ROLE_ARN` シークレットとしてIAMロールのARNを設定
+
 ## 前提条件
 
 - Terraform >= 1.5.0
-- AWS CLI（認証設定済み）
+- AWS CLI（認証設定済み、ローカル実行時）
 - AWS Provider ~> 5.0
 
 ## 使い方
 
-### 初期化
+### ローカル実行
 
 ```bash
 terraform init
-```
-
-### 変更内容の確認
-
-```bash
 terraform plan
-```
-
-### 適用
-
-```bash
 terraform apply
 ```
+
+### CI/CD経由（推奨）
+
+1. featureブランチで変更をコミット
+2. mainブランチ向けにPRを作成 → `terraform plan` 結果がPRコメントに投稿される
+3. レビュー後にマージ → `terraform apply` が自動実行される
 
 ## 変数一覧
 
@@ -124,6 +145,10 @@ resource "aws_lambda_function" "example" {
 
 ```
 .
+├── .github/
+│   └── workflows/
+│       ├── terraform-plan.yml   # PR時のvalidate & plan
+│       └── terraform-apply.yml  # マージ時のapply
 ├── main.tf              # VPCモジュールの呼び出し
 ├── variables.tf         # ルートモジュールの変数定義
 ├── versions.tf          # Terraformとプロバイダーのバージョン指定
